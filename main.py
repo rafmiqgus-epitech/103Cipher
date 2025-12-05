@@ -28,9 +28,6 @@ def parse_args(argv):
     try:
         message = str(argv[1])
         key = str(argv[2])
-        if len(key) > 9:
-            sys.stderr.write(LENGTH_ERROR)
-            sys.exit(84)
         flag = int(argv[3])
         if flag != 0 and flag != 1:
             sys.stderr.write(VALUE_ERROR)
@@ -42,12 +39,7 @@ def parse_args(argv):
     return message, key, flag
 
 def determine_key_matrix_size(key):
-    if len(key) == 1:
-        return 1
-    elif len(key) <= 4:
-        return 2
-    else:
-        return 3
+    return max(1, math.ceil(math.sqrt(len(key))))
 
 def string_to_ascii_arr(s: str, width: int):
       vals = [ord(c) for c in s]
@@ -132,12 +124,14 @@ def main():
         print_key(key_matrix)
         message_matrix = message_to_matrix(message, matrix_size)
         result = matrix_mul(message_matrix, key_matrix, matrix_size)
+        print_key(result)
         print_encrypted(result)
     else:
         message_matrix = crypted_message_to_matrix(message, matrix_size)
         inv_key_matrix = inverse(key_matrix)
         print_key(inv_key_matrix)
         result = matrix_mul(message_matrix, inv_key_matrix, matrix_size)
+        print_key(result)
         print_decrypted(result)
     sys.exit(0)
 
