@@ -78,35 +78,60 @@ def print_key(matrix: list[list[int]]):
         print(" ".join(str(val) for val in row))
     print()
 
-def det(m):
-      n = len(m)
-      if n == 1:
-          return m[0][0]
-      if n == 2:
-          return m[0][0]*m[1][1] - m[0][1]*m[1][0]
-      return (
-          m[0][0]*(m[1][1]*m[2][2] - m[1][2]*m[2][1])
-        - m[0][1]*(m[1][0]*m[2][2] - m[1][2]*m[2][0])
-        + m[0][2]*(m[1][0]*m[2][1] - m[1][1]*m[2][0])
-      )
+def det(m: list[list[float]]):
+    n = len(m)
+    if n == 0 or any(len(row) != n for row in m):
+        raise ValueError("matrix must be non-empty and square")
 
-def inverse(m):
-      n = len(m)
-      d = det(m)
-      if d == 0:
-          raise ValueError("singular key")
-      if n == 1:
-          return [[1 / d]]
-      if n == 2:
-          return [[ m[1][1]/d, -m[0][1]/d],
-                  [-m[1][0]/d,  m[0][0]/d]]
-      cof = [
-          [ m[1][1]*m[2][2]-m[1][2]*m[2][1], -(m[1][0]*m[2][2]-m[1][2]*m[2][0]),  m[1][0]*m[2][1]-m[1][1]*m[2][0] ],
-          [ -(m[0][1]*m[2][2]-m[0][2]*m[2][1]), m[0][0]*m[2][2]-m[0][2]*m[2][0], -(m[0][0]*m[2][1]-m[0][1]*m[2][0]) ],
-          [ m[0][1]*m[1][2]-m[0][2]*m[1][1], -(m[0][0]*m[1][2]-m[0][2]*m[1][0]), m[0][0]*m[1][1]-m[0][1]*m[1][0] ],
-      ]
-      adj = [list(row) for row in zip(*cof)]
-      return [[val / d for val in row] for row in adj]
+    mat = [list(map(float, row)) for row in m]
+    det_sign = 1.0
+
+    for i in range(n):
+        pivot_row = max(range(i, n), key=lambda r: abs(mat[r][i]))
+        if abs(mat[pivot_row][i]) < 1e-9:
+            return 0.0
+        if pivot_row != i:
+            mat[i], mat[pivot_row] = mat[pivot_row], mat[i]
+            det_sign *= -1
+
+        pivot = mat[i][i]
+        for j in range(i + 1, n):
+            factor = mat[j][i] / pivot
+            for k in range(i, n):
+                mat[j][k] -= factor * mat[i][k]
+
+    diag_prod = 1.0
+    for i in range(n):
+        diag_prod *= mat[i][i]
+    return det_sign * diag_prod
+
+def inverse(m: list[list[float]]):
+    n = len(m)
+    if n == 0 or any(len(row) != n for row in m):
+        raise ValueError("matrix must be non-empty and square")
+
+    # build augmented matrix [m | I]
+    aug = [list(map(float, row)) + [0.0] * n for row in m]
+    for i in range(n):
+        aug[i][n + i] = 1.0
+
+    for col in range(n):
+        pivot_row = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        if abs(aug[pivot_row][col]) < 1e-9:
+            raise ValueError("singular key")
+        if pivot_row != col:
+            aug[col], aug[pivot_row] = aug[pivot_row], aug[col]
+
+        pivot = aug[col][col]
+        aug[col] = [val / pivot for val in aug[col]]
+
+        for r in range(n):
+            if r == col:
+                continue
+            factor = aug[r][col]
+            aug[r] = [aug[r][c] - factor * aug[col][c] for c in range(2 * n)]
+
+    return [row[n:] for row in aug]
 
 def print_decrypted(matrix: list[list[int]]):
     chars = []
@@ -117,22 +142,24 @@ def print_decrypted(matrix: list[list[int]]):
     print("".join(chars))
 
 def main():
-    message, key, flag = parse_args(sys.argv)
-    matrix_size = determine_key_matrix_size(key)
-    key_matrix = key_to_matrix(key, matrix_size)
-    if flag == 0:
-        print_key(key_matrix)
-        message_matrix = message_to_matrix(message, matrix_size)
-        result = matrix_mul(message_matrix, key_matrix, matrix_size)
-        print_key(result)
-        print_encrypted(result)
-    else:
-        message_matrix = crypted_message_to_matrix(message, matrix_size)
-        inv_key_matrix = inverse(key_matrix)
-        print_key(inv_key_matrix)
-        result = matrix_mul(message_matrix, inv_key_matrix, matrix_size)
-        print_key(result)
-        print_decrypted(result)
+    try:
+        message, key, flag = parse_args(sys.argv)
+        matrix_size = determine_key_matrix_size(key)
+        key_matrix = key_to_matrix(key, matrix_size)
+        if flag == 0:
+            print_key(key_matrix)
+            message_matrix = message_to_matrix(message, matrix_size)
+            result = matrix_mul(message_matrix, key_matrix, matrix_size)
+            print_encrypted(result)
+        else:
+            message_matrix = crypted_message_to_matrix(message, matrix_size)
+            print_key(message_matrix)
+            inv_key_matrix = inverse(key_matrix)
+            print_key(inv_key_matrix)
+            result = matrix_mul(message_matrix, inv_key_matrix, matrix_size)
+    except Exception as err:
+        sys.stderr.write(f"Error : {err}\n")
+        sys.exit(84)
     sys.exit(0)
 
 if __name__ == "__main__":
